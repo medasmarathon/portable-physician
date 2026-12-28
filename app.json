@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Portable Physician",
+    "slug": "portable-physician",
+    "scheme": "portablephysician",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.portablephysician.app"
+    },
+    "android": {
+      "package": "com.portablephysician.app",
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#F4F3EE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-sqlite", { "useSQLCipher": true }],
+      ["expo-secure-store", { "configureAndroidBackup": true, "faceIDPermission": false }],
+      ["expo-splash-screen", { "backgroundColor": "#F4F3EE", "image": "./assets/splash-icon.png", "imageWidth": 160, "dark": { "backgroundColor": "#10171A" } }],
+      "expo-font"
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}
