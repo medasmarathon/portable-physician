@@ -1,0 +1,116 @@
+# The whole routine on an iPhone, by visible text. In the texts, "." stands for any one character.
+appId: com.portablephysician.app
+name: Full routine
+---
+- launchApp
+- runFlow: { file: press.yaml, env: { LABEL: "I understand" } }
+
+# Facility: medicines with strengths, and tests.
+- tapOn: "Add a facility"
+- runFlow: { file: fill.yaml, env: { FIELD: "Facility name", INDEX: "1", VALUE: "Hillside Clinic", LEAVE: "Facility name" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Continue to medicines and tests" } }
+- runFlow:
+    file: fill.yaml
+    env:
+      FIELD: "Add medicines"
+      INDEX: "0"
+      VALUE: "Doxycycline tablet 100 mg\nAmoxicillin capsule 250 mg, 500 mg\nAmlodipine pill 5mg, pill 10mg"
+      LEAVE: "One medicine per line.*"
+- extendedWaitUntil: { visible: "5 mg  ·  10 mg", timeout: 5000 }
+- takeScreenshot: 01-medicines
+- runFlow: { file: press.yaml, env: { LABEL: "Add 3 items" } }
+- runFlow:
+    file: fill.yaml
+    env: { FIELD: "Add tests and procedures", INDEX: "0", VALUE: "Full blood count\nChest X-ray\nECG", LEAVE: "One test or procedure per line." }
+- runFlow: { file: press.yaml, env: { LABEL: "Add 3 items" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Done" } }
+
+# Connect the scripted Claude.
+- tapOn: "Settings.*"
+- runFlow: { file: press.yaml, env: { LABEL: "Claude, directly" } }
+- runFlow: { file: fill.yaml, env: { FIELD: "API key", INDEX: "1", VALUE: "sk-ant-test-1234", LEAVE: "API key" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Connect" } }
+- extendedWaitUntil: { visible: "Connected with the key ending in 1234.", timeout: 20000 }
+- takeScreenshot: 02-settings
+
+# New patient, new case.
+- tapOn: "Cases.*"
+- tapOn: "Start a case"
+- runFlow: { file: fill.yaml, env: { FIELD: "Name or record number", INDEX: "1", VALUE: "Jane Example", LEAVE: "Name or record number" } }
+- runFlow: { file: fill.yaml, env: { FIELD: "Age .years.", INDEX: "1", VALUE: "46", LEAVE: "Age .years." } }
+- runFlow: { file: fill.yaml, env: { FIELD: "Weight .kg.", INDEX: "1", VALUE: "62", LEAVE: "Weight .kg." } }
+- runFlow: { file: press.yaml, env: { LABEL: "Female" } }
+- runFlow: { file: fill.yaml, env: { FIELD: "Allergies", INDEX: "1", VALUE: "Penicillin", LEAVE: "Allergies" } }
+- runFlow:
+    file: fill.yaml
+    env: { FIELD: "Why are they here.", INDEX: "1", VALUE: "Jane Example has had fever and a productive cough for 3 days", LEAVE: "Why are they here." }
+- takeScreenshot: 03-new-case
+- runFlow: { file: press.yaml, env: { LABEL: "Start case" } }
+
+# Patient check: only checks, each saying what it tells apart, with evidence.
+- extendedWaitUntil: { visible: "Respiratory rate", timeout: 60000 }
+- assertVisible: "Allergies: Penicillin"
+- assertVisible: "Tells apart: Community-acquired pneumonia.*Acute bronchitis"
+- assertNotVisible: "Chest X-ray"
+- takeScreenshot: 04-check
+- runFlow: { file: press.yaml, env: { LABEL: ". Evidence.*" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Read by the AI for this suggestion" } }
+- takeScreenshot: 05-evidence
+- runFlow: top.yaml
+- runFlow: { file: fill.yaml, env: { FIELD: "Answer: Respiratory rate", INDEX: "0", VALUE: "26/min", LEAVE: "Respiratory rate" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Record answer" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Left base" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Suggest the next checks" } }
+
+# A test now tells more than another question.
+- extendedWaitUntil: { visible: "Suggested next: tests & procedures", timeout: 60000 }
+- runFlow: { file: press.yaml, env: { LABEL: "Go to tests & procedures" } }
+- extendedWaitUntil: { visible: "Suggested tests and procedures", timeout: 60000 }
+- runFlow: top.yaml
+- assertVisible: "Needs action now"
+- assertVisible: "Do now . Available here"
+- takeScreenshot: 06-tests
+
+# The report to date covers what is on screen.
+- tapOn: "Open the case so far"
+- tapOn: "Prepare report"
+- extendedWaitUntil: { visible: "What we know", timeout: 60000 }
+- takeScreenshot: 07-report
+- runFlow: { file: press.yaml, env: { LABEL: "What each item on screen would tell us" } }
+- swipe: { start: "0%,50%", end: "90%,50%", duration: 300 }
+
+# Result, then medicine.
+- runFlow: { file: press.yaml, env: { LABEL: "Record as ordered" } }
+- runFlow: top.yaml
+- runFlow: { file: fill.yaml, env: { FIELD: "Result: Chest X-ray", INDEX: "0", VALUE: "Left lower lobe consolidation", LEAVE: "Chest X-ray" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Record result" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Go to medicines" } }
+- extendedWaitUntil: { visible: "Suggested medicines", timeout: 60000 }
+- runFlow: top.yaml
+- assertVisible: "Doxycycline 100 mg"
+- takeScreenshot: 08-medicine
+- runFlow: { file: press.yaml, env: { LABEL: "Review and record" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Record medicine" } }
+- runFlow: top.yaml
+- runFlow: { file: fill.yaml, env: { FIELD: "Response: Doxycycline", INDEX: "0", VALUE: "Afebrile at 48 hours", LEAVE: "Doxycycline 100 mg" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Record response" } }
+
+# The device itself catches an allergy conflict.
+- runFlow: { file: press.yaml, env: { LABEL: "Amoxicillin capsule" } }
+- runFlow: { file: press.yaml, env: { LABEL: "Allergy on record" } }
+- takeScreenshot: 09-allergy
+- runFlow: { file: press.yaml, env: { LABEL: "Cancel" } }
+
+# Conclude, and find the case again after a restart.
+- runFlow: { file: press.yaml, env: { LABEL: "Conclude case" } }
+- runFlow:
+    file: fill.yaml
+    env: { FIELD: "Diagnosis, plan and follow-up", INDEX: "1", VALUE: "Pneumonia, doxycycline 5 days", LEAVE: "Diagnosis, plan and follow-up" }
+- runFlow: { file: press.yaml, env: { LABEL: "Conclude case" } }
+- runFlow: top.yaml
+- assertVisible: "Case concluded"
+- stopApp
+- launchApp: { stopApp: true }
+- tapOn: "Concluded"
+- assertVisible: "(?s).*Jane Example.*"
+- takeScreenshot: 10-after-restart

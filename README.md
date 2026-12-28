@@ -75,6 +75,8 @@ npm run test:e2e                  # full routine in phone and desktop browsers, 
 
 `test:e2e` reuses an existing server on port 8099. Stop that server after changing code.
 
+Each push to `master` also runs the full routine on an iPhone simulator, with Claude faked and the real PubMed: see `.github/workflows/ios-simulator.yml` and `tests/ios`. To try a change first, push it to a branch named `ios/…`.
+
 ## Code map
 
 - `src/core`: the medical logic, with no UI: prompts, answer formats, evidence checks, allergies, the Claude and copy-paste engines.

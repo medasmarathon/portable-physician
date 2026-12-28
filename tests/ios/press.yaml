@@ -1,0 +1,8 @@
+# Scrolls to a button and presses it. Needs LABEL.
+appId: com.portablephysician.app
+---
+- scrollUntilVisible:
+    element: { text: "${LABEL}" }
+    centerElement: true
+    timeout: 30000
+- tapOn: { text: "${LABEL}" }

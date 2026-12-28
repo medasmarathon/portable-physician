@@ -1,9 +1,9 @@
 name: iOS simulator
 
-# Compiles the release app for the iPhone simulator, opens it, and keeps a screenshot. Needs no Apple account.
+# Compiles the release app for the iPhone simulator and walks through a whole case in it. Needs no Apple account.
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, 'ios/**']
   workflow_dispatch:
 
 permissions:
@@ -20,6 +20,11 @@ jobs:
     env:
       BUNDLE_ID: com.portablephysician.app
       APP: build/Build/Products/Release-iphonesimulator/PortablePhysician.app
+      EXPO_PUBLIC_CLAUDE_BASE_URL: http://localhost:8787 # tests/ios/claude-server.mjs
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_DISABLE_UPDATE_CHECK: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,15 +33,34 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck && npm test
+      - name: Get Maestro, which drives the simulator
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_arm64"
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/maestro/bin/maestro" check-syntax tests/ios/*.yaml
+      - uses: actions/cache/restore@v4
+        id: app
+        with:
+          path: ${{ env.APP }}
+          key: ios-app-v1-${{ hashFiles('package-lock.json', 'app.json', 'src/**', 'assets/**') }}
       - name: Generate the iOS project
+        if: steps.app.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios
       - name: Compile
+        if: steps.app.outputs.cache-hit != 'true'
         # Signed ad hoc, not unsigned: the keychain refuses unsigned apps.
         run: |
           set -o pipefail
           xcodebuild -workspace ios/PortablePhysician.xcworkspace -scheme PortablePhysician \
             -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build ARCHS=arm64 CODE_SIGN_IDENTITY=- | tee xcodebuild.log | grep -E "error:|warning: .*PortablePhysician|\*\* BUILD" || (grep -B2 -A8 "error:" xcodebuild.log | head -80; exit 1)
+      - uses: actions/cache/save@v4
+        if: steps.app.outputs.cache-hit != 'true'
+        with:
+          path: ${{ env.APP }}
+          key: ${{ steps.app.outputs.cache-primary-key }}
       - name: Install and open
         run: |
           DEVICE=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name == "iPhone 17")][-1].udid')
@@ -56,11 +80,26 @@ jobs:
           test -n "$DB"
           if head -c 15 "$DB" | grep -q 'SQLite format'; then echo 'The records file is not encrypted.'; exit 1; fi
           echo "Records file is encrypted."
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+      - name: Walk through a whole case
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_arm64"
+          npx --yes tsx@4.23.16 tests/ios/claude-server.mjs > claude-server.log 2>&1 &
+          curl -fsS --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/seen
+          mkdir -p routine && cd routine
+          "$RUNNER_TEMP/maestro/bin/maestro" --device "$DEVICE" test --debug-output debug --flatten-debug-output ../tests/ios/routine.yaml
+      - name: Check what was sent to Claude
+        run: |
+          curl -fsS http://127.0.0.1:8787/seen | tee /dev/stderr | jq -e '
+            (.identifying | not) and .searchFoundGuideline
+            and .answered == ["submit_check", "submit_check", "submit_test", "submit_report", "submit_medicine"]'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ios-simulator
           path: |
             *.png
+            routine
+            claude-server.log
             xcodebuild.log
           if-no-files-found: ignore

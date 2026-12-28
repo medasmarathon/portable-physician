@@ -1,0 +1,6 @@
+appId: com.portablephysician.app
+---
+- repeat:
+    times: 4
+    commands:
+      - swipe: { start: "50%,30%", end: "50%,80%", duration: 250 }

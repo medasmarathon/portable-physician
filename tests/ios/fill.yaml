@@ -1,0 +1,11 @@
+# Types VALUE into the field labelled FIELD, then taps the plain text LEAVE to close the keyboard.
+# INDEX is 1 when the label is also printed above the field, otherwise 0.
+appId: com.portablephysician.app
+---
+- scrollUntilVisible:
+    element: { text: "${FIELD}", index: "${INDEX}" }
+    centerElement: true
+    timeout: 30000
+- tapOn: { text: "${FIELD}", index: "${INDEX}" }
+- inputText: "${VALUE}"
+- tapOn: { text: "${LEAVE}", index: 0 }
